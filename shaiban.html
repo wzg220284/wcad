@@ -9,20 +9,24 @@
         .container { width: 1250px; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); display: flex; flex-direction: column; align-items: center; }
         h2 { margin-top: 0; color: #2c3e50; margin-bottom: 20px; }
         
-        /* 顶部结果统计区布局 */
-        .dashboard { width: 100%; display: flex; justify-content: space-around; flex-wrap: wrap; gap: 15px; background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e9ecef; box-sizing: border-box; }
+        /* 顶部结果统计区：只占左栏 800px，与下方绘图区左右边缘对齐；3 项结果均分 */
+        .dashboard { grid-column: 1; grid-row: 1; width: 100%; display: flex; justify-content: space-around; align-items: center; flex-wrap: wrap; gap: 15px; background-color: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #e9ecef; box-sizing: border-box; }
         .stat-box { text-align: center; flex: 1 1 30%; min-width: 150px; }
         .stat-label { font-size: 14px; color: #6c757d; margin-bottom: 5px; font-weight: bold; }
         .stat-value { font-size: 26px; font-weight: bold; color: #0d6efd; }
 
-        /* 左图右控布局 */
-        .main-content { display: flex; width: 100%; gap: 30px; }
-        .canvas-container { flex: 0 0 800px; height: 890px; border: 1px solid #e0e0e0; border-radius: 8px; background-color: #ffffff; display: flex; flex-direction: column; align-items: center; position: relative; padding: 10px; box-sizing: border-box; }
-        .controls { flex: 1; display: flex; flex-direction: column; gap: 8px; max-height: 890px; overflow-y: auto; padding-right: 5px; position: relative;}
+        /* 两栏网格：左栏 = 结果区 + 绘图区（上下两行），右栏 = 数据输入区（跨两行、从页面顶部起）。
+           结果区收窄后腾出的右上角空间交给输入区，输入区可用高度比原来多出整个结果区的高度，
+           便于后续继续增加输入项；min-height:0 + overflow-y:auto 保证内容增多时只在右栏内滚动。 */
+        .layout { display: grid; grid-template-columns: 800px minmax(0, 1fr); grid-template-rows: auto 890px; column-gap: 30px; row-gap: 20px; width: 100%; }
+        .canvas-container { grid-column: 1; grid-row: 2; width: 100%; height: 890px; border: 1px solid #e0e0e0; border-radius: 8px; background-color: #ffffff; display: flex; flex-direction: column; align-items: center; position: relative; padding: 10px; box-sizing: border-box; }
+        .controls { grid-column: 2; grid-row: 1 / 3; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-right: 5px; position: relative; }
         
         /* 控件样式 */
         .control-group { display: flex; flex-direction: column; gap: 3px; }
         .control-header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 500; }
+        /* 参数名后的「默认=…」注释性说明：弱化为浅灰小字，与参数主标签区分 */
+        .control-header .default-hint { font-size: 11px; font-weight: normal; color: #9ca3af; }
         .control-row { display: flex; align-items: center; gap: 10px; }
         input[type="range"] { flex: 1; cursor: pointer; }
         /* 统一输入控件盒模型与宽度：number 原本是 content-box(80 + 左右 padding 10 + 边框 2 = 92px)，
@@ -56,23 +60,24 @@
 <div class="container">
     <h2>筛板布孔计算与可视化</h2>
     
-    <!-- 顶部统计区 -->
-    <div class="dashboard">
-        <div class="stat-box">
-            <div class="stat-label">塔截面积 (m²)</div>
-            <div class="stat-value" id="resTotalArea">0.000 </div>
+    <!-- 两栏网格布局：左栏 = 结果区 + 绘图区；右栏 = 数据输入区（整体上移，从顶部起） -->
+    <div class="layout">
+        <!-- 顶部统计区：宽度收窄到 800px，与左侧绘图区左右对齐 -->
+        <div class="dashboard">
+            <div class="stat-box">
+                <div class="stat-label">塔截面积 (m²)</div>
+                <div class="stat-value" id="resTotalArea">0.000 </div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">筛孔总数 (个)</div>
+                <div class="stat-value" id="resHoleCount">0 </div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">开孔率</div>
+                <div class="stat-value" id="resOpenRatio">0.00 %</div>
+            </div>
         </div>
-        <div class="stat-box">
-            <div class="stat-label">筛孔总数 (个)</div>
-            <div class="stat-value" id="resHoleCount">0 </div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">开孔率</div>
-            <div class="stat-value" id="resOpenRatio">0.00 %</div>
-        </div>
-    </div>
 
-    <div class="main-content">
         <!-- 左侧矢量图区域 -->
         <div class="canvas-container">
             <svg id="traySvg" width="760" height="760" viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -85,7 +90,7 @@
             </div>
         </div>
         
-        <!-- 右侧控制区 -->
+        <!-- 右侧控制区：网格第 2 列跨两行，顶部与结果区齐平（整体上移），新增输入项直接加在此处 -->
         <div class="controls">
             <!-- 序列号模块 -->
             <div class="calc-mode-box">
@@ -156,7 +161,7 @@
             <!-- 调整后的参数顺序开始 -->
             <div class="control-group">
                 <div class="control-header">
-                    <span>边缘区宽 (mm) 默认=支承圈宽+40卡子占位</span>
+                    <span>边缘区宽 (mm) <span class="default-hint">默认=支承圈宽+40卡子占位</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_edgeMargin"> 自定义
                     </label>
@@ -169,7 +174,7 @@
 
             <div class="control-group">
                 <div class="control-header">
-                    <span>安定区宽 (mm) 默认=支持板宽+40卡子占位+6降液板厚</span>
+                    <span>安定区宽 (mm) <span class="default-hint">默认=支持板宽+40卡子占位+6降液板厚</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_calmZone"> 自定义
                     </label>
@@ -182,7 +187,7 @@
 
             <div class="control-group">
                 <div class="control-header">
-                    <span>拼缝区宽 (mm) 默认=65</span>
+                    <span>拼缝区宽 (mm) <span class="default-hint">默认=65</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_seamWidth"> 自定义
                     </label>
