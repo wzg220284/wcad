@@ -18,6 +18,8 @@
         .controls { flex: 1; display: flex; flex-direction: column; gap: 8px; max-height: 890px; overflow-y: auto; padding-right: 5px; }
         .control-group { display: flex; flex-direction: column; gap: 3px; }
         .control-header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 500; }
+        /* 参数名后的「默认=…」注释性说明：弱化为浅灰小字，与参数主标签区分 */
+        .control-header .default-hint { font-size: 11px; font-weight: normal; color: #9ca3af; }
         .control-row { display: flex; align-items: center; gap: 10px; }
         input[type="range"] { flex: 1; cursor: pointer; }
         input[type="number"], input[type="text"], input[type="password"] { width: 60px; padding: 5px; border: 1px solid #ccc; border-radius: 4px; text-align: center; }
@@ -117,7 +119,7 @@
             </div>
             <div class="control-group">
                 <div class="control-header">
-                    <span>边缘无效区宽(mm) 默认=支承圈宽+20</span>
+                    <span>边缘无效区宽(mm) <span class="default-hint">默认=支承圈宽+20</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_e"> 自定义
                     </label>
@@ -163,7 +165,7 @@
             </div>
             <div class="control-group">
                 <div class="control-header">
-                    <span>板内槽间净距L3(mm) 默认=L1+10</span>
+                    <span>板内槽间净距L3(mm) <span class="default-hint">默认=L1+10</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_c"> 自定义
                     </label>
@@ -175,7 +177,7 @@
             </div>
             <div class="control-group">
                 <div class="control-header">
-                    <span>拼缝处槽间净距L4(mm) 默认=max(90, L3)</span>
+                    <span>拼缝处槽间净距L4(mm) <span class="default-hint">默认=max(90, L3)</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_d"> 自定义
                     </label>
