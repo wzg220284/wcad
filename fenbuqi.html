@@ -6,23 +6,29 @@
     <title>槽盘分布器布孔计算与可视化</title>
     <style>
         body { font-family: 'Microsoft YaHei', sans-serif; background-color: #f4f6f8; margin: 0; padding: 20px; display: flex; justify-content: center; color: #333; }
-        .container { width: 1250px; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); display: flex; flex-direction: column; align-items: center; }
+        .container { width: 100%; max-width: 1290px; box-sizing: border-box; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); display: flex; flex-direction: column; align-items: center; }
         h2 { margin-top: 0; color: #2c3e50; margin-bottom: 20px; }
-        .dashboard { width: 100%; display: flex; justify-content: space-around; flex-wrap: wrap; gap: 15px; background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e9ecef; box-sizing: border-box; }
+        /* 顶部结果统计区：只占左栏 800px，与下方绘图区左右边缘对齐；7 项结果均分 */
+        .dashboard { grid-column: 1; grid-row: 1; width: 100%; display: flex; justify-content: space-around; align-items: center; flex-wrap: wrap; gap: 10px; background-color: #f8f9fa; padding: 12px 15px; border-radius: 8px; border: 1px solid #e9ecef; box-sizing: border-box; }
         .stat-box { text-align: center; flex: 1 1 12%; min-width: 90px; }
-        .stat-label { font-size: 13px; color: #6c757d; margin-bottom: 5px; }
-        .stat-value { font-size: 24px; font-weight: bold; color: #0d6efd; }
+        .stat-label { font-size: 12px; color: #6c757d; margin-bottom: 5px; }
+        .stat-value { font-size: 20px; font-weight: bold; color: #0d6efd; }
 
-        .main-content { display: flex; width: 100%; gap: 30px; }
-        .canvas-container { flex: 0 0 800px; height: 890px; border: 1px solid #e0e0e0; border-radius: 8px; background-color: #ffffff; display: flex; justify-content: center; align-items: center; position: relative; }
-        .controls { flex: 1; display: flex; flex-direction: column; gap: 8px; max-height: 890px; overflow-y: auto; padding-right: 5px; }
+        /* 两栏网格：左栏 = 结果区 + 绘图区（上下两行，800px 等宽），右栏 = 数据输入区（跨两行、从页面顶部起）。
+           结果区收窄后腾出的右上角空间交给输入区，输入区可用高度比原来多出整个结果区的高度；
+           min-height:0 + overflow-y:auto 保证内容增多时只在右栏内滚动。 */
+        .layout { display: grid; grid-template-columns: minmax(0, 800px) minmax(260px, 1fr); grid-template-rows: auto 890px; column-gap: 30px; row-gap: 20px; width: 100%; }
+        .canvas-container { grid-column: 1; grid-row: 2; width: 100%; height: 890px; border: 1px solid #e0e0e0; border-radius: 8px; background-color: #ffffff; display: flex; justify-content: center; align-items: center; position: relative; box-sizing: border-box; }
+        .controls { grid-column: 2; grid-row: 1 / 3; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-right: 5px; position: relative; }
+        /* SVG 加 viewBox 后按容器等比缩放：桌面端仍为 800x800，手机端随宽度缩小且不裁切 */
+        #layoutSvg { width: 100%; height: auto; max-width: 800px; aspect-ratio: 1 / 1; }
         .control-group { display: flex; flex-direction: column; gap: 3px; }
         .control-header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 500; }
         /* 参数名后的「默认=…」注释性说明：弱化为浅灰小字，与参数主标签区分 */
         .control-header .default-hint { font-size: 11px; font-weight: normal; color: #9ca3af; }
         .control-row { display: flex; align-items: center; gap: 10px; }
         input[type="range"] { flex: 1; cursor: pointer; }
-        input[type="number"], input[type="text"], input[type="password"] { width: 60px; padding: 5px; border: 1px solid #ccc; border-radius: 4px; text-align: center; }
+        input[type="number"], input[type="text"], input[type="password"] { width: 60px; padding: 5px; border: 1px solid #ccc; border-radius: 4px; text-align: center; font-family: inherit; box-sizing: border-box; }
         .mode-toggles { display: flex; gap: 10px; margin-top: 2px; }
         .mode-btn { flex: 1; padding: 6px; border: 1px solid #ced4da; background: #fff; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-size: 13px; font-weight: bold; color: #495057; }
         .mode-btn.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
@@ -36,6 +42,50 @@
         
         .controls::-webkit-scrollbar { width: 6px; }
         .controls::-webkit-scrollbar-thumb { background-color: #ccc; border-radius: 4px; }
+
+        /* ===== 响应式适配（新增，仅改 CSS，JS / 接口 / 绘图逻辑不变）===== */
+        /* A. 中小屏：绘图区高度不再固定 890px */
+        @media (max-width: 1300px) {
+            .canvas-container { height: auto; }
+        }
+
+        /* B. 手机 / 平板 / 窄窗口：两栏 grid 改为单列纵向堆叠
+           断点取 1100px，可覆盖国产手机浏览器常用的 980px 虚拟视口 */
+        @media (max-width: 1100px) {
+            body { display: block; padding: 10px; }
+            .container { padding: 12px; }
+            h2 { font-size: 18px; margin-bottom: 12px; }
+
+            .layout {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: auto auto auto;
+                column-gap: 0;
+                row-gap: 16px;
+            }
+            .dashboard        { grid-column: 1; grid-row: 1; }
+            .canvas-container { grid-column: 1; grid-row: 2; padding: 8px; }
+            .controls         { grid-column: 1; grid-row: 3; padding-right: 0; overflow: visible; max-height: none; }
+
+            /* 6 项统计收窄后改为每行 3 项，正好 2 行 */
+            .stat-box { min-width: 0; flex: 1 1 30%; }
+            .stat-label { font-size: 11px; }
+            .stat-value { font-size: 18px; }
+
+            /* 关键：允许标签/控件换行，输入框放大到易触控尺寸；
+               font-size:16px 防止 iOS Safari 聚焦输入框时自动放大整页 */
+            .control-header { flex-wrap: wrap; gap: 6px; }
+            .control-row { gap: 8px; }
+            input[type="range"] { min-width: 0; }
+            input[type="number"], input[type="text"], input[type="password"] { width: 84px; font-size: 16px; }
+            .mode-toggles { gap: 8px; }
+            .mode-btn { font-size: 12px; padding: 8px 4px; }
+            .calc-btn { font-size: 16px; padding: 14px; }
+        }
+
+        /* C. 超窄屏：统计项每行 2 项，避免数值挤在一起 */
+        @media (max-width: 380px) {
+            .stat-box { flex: 1 1 45%; }
+        }
     </style>
 </head>
 <body>
@@ -43,40 +93,36 @@
 <div class="container">
     <h2>槽盘分布器布孔计算与可视化</h2>
     
-    <div class="dashboard">
-        <div class="stat-box">
-            <div class="stat-label">总孔数</div>
-            <div class="stat-value" id="totalHoles">0</div>
+    <div class="layout">
+        <div class="dashboard">
+            <div class="stat-box">
+                <div class="stat-label">总孔数</div>
+                <div class="stat-value" id="totalHoles">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">总槽数</div>
+                <div class="stat-value" id="totalRects">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">流速 (m/s)</div>
+                <div class="stat-value" id="flowVelocity">0.00</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">点密度 (个/m²)</div>
+                <div class="stat-value" id="pointDensity">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">喷淋密度 (m³/m²)</div>
+                <div class="stat-value" id="sprayDensity">0.00</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">孔上液层高度 (mm)</div>
+                <div class="stat-value" id="liquidHeight">0</div>
+            </div>
         </div>
-        <div class="stat-box">
-            <div class="stat-label">总槽数</div>
-            <div class="stat-value" id="totalRects">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">拼缝数</div>
-            <div class="stat-value" id="totalSeams">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">流速 (m/s)</div>
-            <div class="stat-value" id="flowVelocity">0.00</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">点密度 (个/m²)</div>
-            <div class="stat-value" id="pointDensity">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">喷淋密度 (m³/m²)</div>
-            <div class="stat-value" id="sprayDensity">0.00</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">孔上液层高度 (mm)</div>
-            <div class="stat-value" id="liquidHeight">0</div>
-        </div>
-    </div>
 
-    <div class="main-content">
         <div class="canvas-container">
-            <svg id="layoutSvg" width="800" height="800" xmlns="http://www.w3.org/2000/svg"></svg>
+            <svg id="layoutSvg" width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
         
         <div class="controls">
@@ -449,7 +495,7 @@
             // 更新统计数据
             document.getElementById('totalHoles').innerText = res.stats.totalHoles;
             document.getElementById('totalRects').innerText = res.stats.totalRects;
-            document.getElementById('totalSeams').innerText = res.stats.totalSeams;
+            // 「拼缝数」已从结果栏移除，后台 stats 也已不再返回 totalSeams 字段
             document.getElementById('flowVelocity').innerText = res.stats.flowVel;
             document.getElementById('pointDensity').innerText = res.stats.ptDensity;
             document.getElementById('sprayDensity').innerText = res.stats.spDensity;
