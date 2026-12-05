@@ -205,6 +205,42 @@
                 </div>
             </div>
 
+            <!-- 【新增】可选功能：卡子、椭圆盖板无效区（由单文件版移植） -->
+            <div style="background:#f5f3ff; padding:8px 0; display:flex; flex-direction:column; gap:8px;">
+                <!-- 长轴 50mm / 短轴 30mm 椭圆；浅紫底、直角、无边框，置于参数区最下方 -->
+                <div class="control-group">
+                    <div class="control-header">
+                        <!-- 标题与统计信息同排：信息由下方独立一行移至此，节约竖向空间；字体仍为 11px / #888 / 常规字重 -->
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;">
+                            <span style="font-weight: bold;">卡子、椭圆盖板</span>
+                            <span id="clipInfo" style="font-size:11px; color:#888; font-weight:normal; white-space:nowrap;">（★三区减掉卡子占位后再启用）</span>
+                        </div>
+                        <label style="font-size: 12px; font-weight: normal; cursor: pointer; flex-shrink:0;">
+                            <input type="checkbox" id="clipEnabled"> 启用
+                        </label>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <div class="control-header">
+                        <span id="clipOffsetLabel" title="边缘区/安定区边界向布孔区偏移的距离；辅助线上按 150mm 间距布置 50×30 椭圆卡子。滑块范围 -30~30，数字框可手输界外值">卡子偏移 (mm)</span>
+                    </div>
+                    <div class="control-row">
+                        <input type="range" id="clipOffset" min="-30" max="30" step="1" value="15">
+                        <input type="number" id="num_clipOffset" step="1" value="15">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <div class="control-header">
+                        <span id="coverOffsetLabel" title="拼缝区盖板椭圆相对拼缝区上/下沿的偏移；正值：中心及以上从上沿往上偏、中心以下从下沿往下偏。滑块范围 -30~30，数字框可手输界外值">椭圆盖板偏移 (mm)</span>
+                    </div>
+                    <div class="control-row">
+                        <input type="range" id="coverOffset" min="-30" max="30" step="1" value="-16">
+                        <input type="number" id="num_coverOffset" step="1" value="-16">
+                    </div>
+                </div>
+                <!-- 统计信息已移至上方「卡子、椭圆盖板」标题之后同排显示，此处不再单独占一行 -->
+            </div>
+            
             <!-- 调整后的参数顺序开始 -->
             <div class="control-group">
                 <div class="control-header">
@@ -280,42 +316,6 @@
                 </div>
             </div>
             <!-- 调整后的参数顺序结束 -->
-            
-            <!-- 【新增】可选功能：卡子、椭圆盖板无效区（由单文件版移植） -->
-            <div style="background:#f5f3ff; padding:8px 0; display:flex; flex-direction:column; gap:8px;">
-                <!-- 长轴 50mm / 短轴 30mm 椭圆；浅紫底、直角、无边框，置于参数区最下方 -->
-                <div class="control-group">
-                    <div class="control-header">
-                        <!-- 标题与统计信息同排：信息由下方独立一行移至此，节约竖向空间；字体仍为 11px / #888 / 常规字重 -->
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;">
-                            <span style="font-weight: bold;">卡子、椭圆盖板</span>
-                            <span id="clipInfo" style="font-size:11px; color:#888; font-weight:normal; white-space:nowrap;">（★三区减掉卡子占位后再启用）</span>
-                        </div>
-                        <label style="font-size: 12px; font-weight: normal; cursor: pointer; flex-shrink:0;">
-                            <input type="checkbox" id="clipEnabled"> 启用
-                        </label>
-                    </div>
-                </div>
-                <div class="control-group">
-                    <div class="control-header">
-                        <span id="clipOffsetLabel" title="边缘区/安定区边界向布孔区偏移的距离；辅助线上按 150mm 间距布置 50×30 椭圆卡子。滑块范围 -30~30，数字框可手输界外值">卡子偏移 (mm)</span>
-                    </div>
-                    <div class="control-row">
-                        <input type="range" id="clipOffset" min="-30" max="30" step="1" value="15">
-                        <input type="number" id="num_clipOffset" step="1" value="15">
-                    </div>
-                </div>
-                <div class="control-group">
-                    <div class="control-header">
-                        <span id="coverOffsetLabel" title="拼缝区盖板椭圆相对拼缝区上/下沿的偏移；正值：中心及以上从上沿往上偏、中心以下从下沿往下偏。滑块范围 -30~30，数字框可手输界外值">椭圆盖板偏移 (mm)</span>
-                    </div>
-                    <div class="control-row">
-                        <input type="range" id="coverOffset" min="-30" max="30" step="1" value="-16">
-                        <input type="number" id="num_coverOffset" step="1" value="-16">
-                    </div>
-                </div>
-                <!-- 统计信息已移至上方「卡子、椭圆盖板」标题之后同排显示，此处不再单独占一行 -->
-            </div>
 
             <!-- 开始计算按钮移到底部 -->
             <button class="calc-btn" id="btnCalculate">开始计算</button>
