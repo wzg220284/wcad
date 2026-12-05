@@ -213,7 +213,7 @@
                         <!-- 标题与统计信息同排：信息由下方独立一行移至此，节约竖向空间；字体仍为 11px / #888 / 常规字重 -->
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;">
                             <span style="font-weight: bold;">卡子、椭圆盖板</span>
-                            <span id="clipInfo" style="font-size:11px; color:#888; font-weight:normal; white-space:nowrap;">（★三区减掉卡子占位后再启用）</span>
+                            <span id="clipInfo" style="font-size:11px; color:#888; font-weight:normal; white-space:nowrap;">（★若启用，下面的三区宽应不含卡子、盖板占位）</span>
                         </div>
                         <label style="font-size: 12px; font-weight: normal; cursor: pointer; flex-shrink:0;">
                             <input type="checkbox" id="clipEnabled"> 启用
@@ -759,7 +759,7 @@
             const legendClip = document.getElementById('legendClip');
             if (clipInfo) clipInfo.textContent = v.clipEnabled
                 ? `（${res.stats.clipCount} 个卡子 + ${res.stats.coverCount} 个盖板，剔除 ${res.stats.clippedHoles} 个筛孔）`
-                : '（★三区减掉卡子占位后再启用）';
+                : '（★若启用，下面的三区宽应不含卡子、盖板占位）';
             if (legendClip) legendClip.style.display = ((res.stats.clipCount || 0) + (res.stats.coverCount || 0)) > 0 ? 'flex' : 'none';
 
             document.getElementById('remains').innerText = res.remainingCount;
