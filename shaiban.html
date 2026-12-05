@@ -133,6 +133,7 @@
                 <div class="legend-item"><div class="legend-color" style="background:#feebc8;"></div>安定区</div>
                 <div class="legend-item"><div class="legend-color" style="background:#cbd5e0;"></div>拼缝区</div>
                 <div class="legend-item"><div class="legend-color" style="background:rgba(0, 0, 0, 0.3); border-radius:50%;"></div>筛孔</div>
+                <div class="legend-item" id="legendClip" style="display:none;"><div class="legend-color" style="background:#c4b5fd; border:none;"></div>卡子/椭圆盖板 </div>
             </div>
         </div>
         
@@ -280,6 +281,42 @@
             </div>
             <!-- 调整后的参数顺序结束 -->
             
+            <!-- 【新增】可选功能：卡子、椭圆盖板无效区（由单文件版移植） -->
+            <div style="background:#f5f3ff; padding:8px 0; display:flex; flex-direction:column; gap:8px;">
+                <!-- 长轴 50mm / 短轴 30mm 椭圆；浅紫底、直角、无边框，置于参数区最下方 -->
+                <div class="control-group">
+                    <div class="control-header">
+                        <!-- 标题与统计信息同排：信息由下方独立一行移至此，节约竖向空间；字体仍为 11px / #888 / 常规字重 -->
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;">
+                            <span style="font-weight: bold;">卡子、椭圆盖板</span>
+                            <span id="clipInfo" style="font-size:11px; color:#888; font-weight:normal; white-space:nowrap;">（★三区减掉卡子占位后再启用）</span>
+                        </div>
+                        <label style="font-size: 12px; font-weight: normal; cursor: pointer; flex-shrink:0;">
+                            <input type="checkbox" id="clipEnabled"> 启用
+                        </label>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <div class="control-header">
+                        <span id="clipOffsetLabel" title="边缘区/安定区边界向布孔区偏移的距离；辅助线上按 150mm 间距布置 50×30 椭圆卡子。滑块范围 -30~30，数字框可手输界外值">卡子偏移 (mm)</span>
+                    </div>
+                    <div class="control-row">
+                        <input type="range" id="clipOffset" min="-30" max="30" step="1" value="15">
+                        <input type="number" id="num_clipOffset" step="1" value="15">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <div class="control-header">
+                        <span id="coverOffsetLabel" title="拼缝区盖板椭圆相对拼缝区上/下沿的偏移；正值：中心及以上从上沿往上偏、中心以下从下沿往下偏。滑块范围 -30~30，数字框可手输界外值">椭圆盖板偏移 (mm)</span>
+                    </div>
+                    <div class="control-row">
+                        <input type="range" id="coverOffset" min="-30" max="30" step="1" value="-16">
+                        <input type="number" id="num_coverOffset" step="1" value="-16">
+                    </div>
+                </div>
+                <!-- 统计信息已移至上方「卡子、椭圆盖板」标题之后同排显示，此处不再单独占一行 -->
+            </div>
+
             <!-- 开始计算按钮移到底部 -->
             <button class="calc-btn" id="btnCalculate">开始计算</button>
         </div>
@@ -572,6 +609,7 @@
 
     // 页面初始化：运行一次灰化检测、默认值计算、比值联动与上下限计算
     toggleCenterWidthInput();
+    toggleClipControls();          // 【新增】卡子/椭圆盖板：未启用时禁用并灰化两个偏移参数
     applyDefaults();
     syncPitchLinkage('init');
     updateAreaRatioNotes();
@@ -586,6 +624,60 @@
     });
     
     document.getElementById('gridDir').addEventListener('change', triggerRender);
+
+    // ---------- 【新增】可选功能：卡子 / 椭圆盖板无效区（由单文件版移植）----------
+    // 与单文件版（纯本地计算）的差异：本版每次 render() 都会请求 /api/shaiban 并扣减序列号次数，
+    //   因此这里不照搬「参数一变立即 render()」，而是与其它参数一样统一走 triggerRender()：
+    //     · 手动模式：不自动请求，改完参数后点「开始计算」提交，不额外消耗次数；
+    //     · 自动模式：400ms 防抖后请求，避免手输偏移时逐字符扣次数。
+    const offsetPairs = [['clipOffset', 'num_clipOffset'], ['coverOffset', 'num_coverOffset']];
+
+    // 页面初始化阶段即被调用，不能引用后面才声明的 offsetPairs（TDZ），故内联数组
+    function toggleClipControls() {
+        const on = document.getElementById('clipEnabled').checked;
+        // 未启用时除禁用控件外，标签文字与数字框文字同步灰化（与「中降宽」灰化做法一致）
+        [['clipOffset', 'num_clipOffset', 'clipOffsetLabel'],
+         ['coverOffset', 'num_coverOffset', 'coverOffsetLabel']].forEach(([sid, nid, lid]) => {
+            const slider = document.getElementById(sid);
+            const num = document.getElementById(nid);
+            const label = document.getElementById(lid);
+            slider.disabled = !on;
+            num.disabled = !on;
+            slider.style.opacity = on ? '1' : '0.4';
+            label.style.color = on ? '' : '#a0a0a0';
+            num.style.color = on ? '' : '#a0a0a0';
+        });
+    }
+
+    document.getElementById('clipEnabled').addEventListener('change', () => {
+        toggleClipControls();
+        triggerRender();
+    });
+
+    // 两个偏移参数：滑块限 -30~30；数字框不设 min/max、不夹取数值（可手输界外值），
+    // 滑块只显示被范围夹住后的位置；与「中心距」参数的处理方式一致。
+    const clampOffset = (n) => String(Math.max(-30, Math.min(30, n)));
+    offsetPairs.forEach(([sid, nid]) => {
+        const slider = document.getElementById(sid);
+        const num = document.getElementById(nid);
+        slider.addEventListener('input', (e) => {
+            num.value = e.target.value;
+            triggerRender();
+        });
+        num.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            if (!Number.isFinite(val)) return;          // 输入中间态不重算
+            slider.value = clampOffset(val);            // 只夹滑块显示，不回写数字框
+            triggerRender();
+        });
+        num.addEventListener('change', (e) => {
+            const val = parseFloat(e.target.value);
+            const norm = Number.isFinite(val) ? Math.round(val) : (parseFloat(num.defaultValue) || 0);
+            e.target.value = norm;                       // 只圆整到整数，不夹取
+            slider.value = clampOffset(norm);
+            triggerRender();
+        });
+    });
 
     // 计算模式单选框切换
     document.querySelectorAll('input[name="calcTrigger"]').forEach(radio => {
@@ -622,13 +714,17 @@
             gridDir: document.getElementById('gridDir').value
         };
         paramsMap.forEach(p => { vals[p] = parseFloat(document.getElementById('num_' + p).value) || 0; });
+        // 【新增】卡子 / 椭圆盖板：随计算请求一并提交给 Worker（未启用时 clipEnabled=false，后台返回空无效区）
+        vals.clipEnabled = document.getElementById('clipEnabled').checked;
+        vals.clipOffset = parseFloat(document.getElementById('num_clipOffset').value) || 0;
+        vals.coverOffset = parseFloat(document.getElementById('num_coverOffset').value) || 0;
         return vals;
     }
 
     function triggerRender() {
         if (calcTriggerMode === 'manual') return; 
         if(renderTimer) clearTimeout(renderTimer);
-        renderTimer = setTimeout(() => { render(); }, 600); 
+        renderTimer = setTimeout(() => { render(); }, 400); 
     }
 
     function calculateRemainingDays(expireDateStr) {
@@ -657,7 +753,15 @@
             document.getElementById('resTotalArea').innerText = res.stats.totalArea;
             document.getElementById('resHoleCount').innerText = res.stats.holeCount.toLocaleString();
             document.getElementById('resOpenRatio').innerText = res.stats.openRatio + " %";
-            
+
+            // 【新增】卡子 / 椭圆盖板：统计文案与图例显隐（后台返回 clipCount / coverCount / clippedHoles）
+            const clipInfo = document.getElementById('clipInfo');
+            const legendClip = document.getElementById('legendClip');
+            if (clipInfo) clipInfo.textContent = v.clipEnabled
+                ? `（${res.stats.clipCount} 个卡子 + ${res.stats.coverCount} 个盖板，剔除 ${res.stats.clippedHoles} 个筛孔）`
+                : '（★三区减掉卡子占位后再启用）';
+            if (legendClip) legendClip.style.display = ((res.stats.clipCount || 0) + (res.stats.coverCount || 0)) > 0 ? 'flex' : 'none';
+
             document.getElementById('remains').innerText = res.remainingCount;
             document.getElementById('expireDays').innerText = calculateRemainingDays(res.expire);
 
@@ -744,6 +848,16 @@
             }
         }
         content += `</g>`;
+
+        // 【新增】卡子 / 椭圆盖板无效区（画在筛孔之前，落在其中的孔已由后台剔除）
+        if (data.clipEllipses && data.clipEllipses.length) {
+            content += `<g clip-path="url(#trayClip)">`;
+            data.clipEllipses.forEach(e => {
+                const ex = cx + e.cx * scale, ey = cy + e.cy * scale;
+                content += `<ellipse cx="${ex}" cy="${ey}" rx="${e.a * scale}" ry="${e.b * scale}" transform="rotate(${e.angle * 180 / Math.PI} ${ex} ${ey})" fill="#c4b5fd" />`;
+            });
+            content += `</g>`;
+        }
 
         const radius = Math.max(0.25, ((v.holeDiameter || 0) * scale) / 2);
         let holesHtml = "";
