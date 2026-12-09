@@ -821,7 +821,7 @@
             const clipInfo = document.getElementById('clipInfo');
             const legendClip = document.getElementById('legendClip');
             if (clipInfo) clipInfo.textContent = v.clipEnabled
-                ? `（${res.stats.clipCount} 个卡子 + ${res.stats.coverCount} 个盖板，剔除 ${res.stats.clippedHoles} 个筛孔）`
+                ? `（${res.stats.clipCount} 个卡子 + ${res.stats.coverCount} 个盖板）`
                 : '（★若启用，下面的三区宽应不含卡子、盖板占位）';
             if (legendClip) legendClip.style.display = ((res.stats.clipCount || 0) + (res.stats.coverCount || 0)) > 0 ? 'flex' : 'none';
 
