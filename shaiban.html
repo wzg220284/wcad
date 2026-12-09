@@ -277,14 +277,14 @@
 
             <div class="control-group">
                 <div class="control-header">
-                    <span>拼缝区宽 (mm) <span class="default-hint">默认=65</span></span>
+                    <span>拼缝区宽 (mm) <span class="default-hint">默认=45+9盖板占位</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_seamWidth"> 自定义
                     </label>
                 </div>
                 <div class="control-row">
-                    <input type="range" id="seamWidth" min="0" max="150" value="65">
-                    <input type="number" id="num_seamWidth" value="65">
+                    <input type="range" id="seamWidth" min="0" max="150" value="54">
+                    <input type="number" id="num_seamWidth" value="54">
                 </div>
             </div>
 
@@ -427,7 +427,7 @@
         else calm = 106;
 
         // 3. 水平拼缝规则
-        let seam = 65;
+        let seam = 54;
 
         // 刷新状态和值
         updateParamStatus('edgeMargin', edge, chkEdge.checked);
