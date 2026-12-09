@@ -287,7 +287,7 @@
             <!-- 调整后的参数顺序开始 -->
             <div class="control-group">
                 <div class="control-header">
-                    <span>边缘区宽 (mm) <span class="default-hint">默认=支承圈宽+40卡子占位</span></span>
+                    <span>边缘区宽 (mm) <span class="default-hint" id="hint_edgeMargin">默认=支承圈宽+40卡子占位</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_edgeMargin"> 自定义
                     </label>
@@ -300,7 +300,7 @@
 
             <div class="control-group">
                 <div class="control-header">
-                    <span>安定区宽 (mm) <span class="default-hint">默认=支持板宽+40卡子占位+6降液板厚</span></span>
+                    <span>安定区宽 (mm) <span class="default-hint" id="hint_calmZone">默认=支持板宽+40卡子占位+6降液板厚</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_calmZone"> 自定义
                     </label>
@@ -313,7 +313,7 @@
 
             <div class="control-group">
                 <div class="control-header">
-                    <span>拼缝区宽 (mm) <span class="default-hint">默认=45+9盖板占位</span></span>
+                    <span>拼缝区宽 (mm) <span class="default-hint" id="hint_seamWidth">默认=45+9盖板占位</span></span>
                     <label style="font-size: 12px; font-weight: normal; cursor: pointer;">
                         <input type="checkbox" id="chk_seamWidth"> 自定义
                     </label>
@@ -408,6 +408,53 @@
         if (JSON.stringify(getVals()) !== lastCalcSnapshot) triggerRender();
     });
 
+    // ============================================================
+    // 「卡子、椭圆盖板」启用联动：三区宽去掉占位 + 注释同步
+    //
+    //   未启用：三区宽含「卡子占位 40 / 盖板占位 9」，注释里标注该占位；
+    //   启用后：卡子、盖板已作为无效区单独提交 Worker 剔除筛孔，三区宽不应再额外预留，
+    //           故边缘区 / 安定区各减 40、拼缝区减 9，并删除注释里的占位文字；
+    //   取消勾选：严格反向（各加回 40 / 40 / 9、恢复注释），回到原值。
+    //
+    //   采用「可逆增量」而非写死默认值：切换只依据当前值做加减，因此
+    //   不论参数是否灰化（自定义未勾选）都执行，且启用期间改塔径 / 改自定义值后
+    //   取消勾选仍能落回「当前应有的未补偿值」。applyDefaults() 也按同一口径
+    //   计算默认值，保证重算默认值时前后一致、增量不被覆盖。
+    //   本版每次 render() 都会请求 /api/shaiban 并扣减次数，故开关统一走
+    //   triggerRender()（手动模式不自动请求、自动模式 400ms 防抖），不直接 render()。
+    // ============================================================
+    const ZONE_PLACEHOLDER = [
+        { id: 'edgeMargin', delta: 40, hint: 'hint_edgeMargin',
+          hintFull: '默认=支承圈宽+40卡子占位',           hintReduced: '默认=支承圈宽' },
+        { id: 'calmZone',   delta: 40, hint: 'hint_calmZone',
+          hintFull: '默认=支持板宽+40卡子占位+6降液板厚', hintReduced: '默认=支持板宽+6降液板厚' },
+        { id: 'seamWidth',  delta: 9,  hint: 'hint_seamWidth',
+          hintFull: '默认=45+9盖板占位',                   hintReduced: '默认=45' }
+    ];
+
+    // 对三个输入框（及其滑块）施加 / 撤销占位量。刻意不做 min/max 夹取，
+    // 保证加减严格互逆；后台计算本就有非负兜底，负值不会破坏几何。
+    function adjustZonePlaceholders(on) {
+        const sign = on ? -1 : 1;               // 勾选：去占位(减)；取消：加回(加)
+        ZONE_PLACEHOLDER.forEach(z => {
+            const num = document.getElementById('num_' + z.id);
+            const sld = document.getElementById(z.id);
+            const cur = parseFloat(num.value);
+            if (!Number.isFinite(cur)) return; // 输入中间态（空串等）跳过
+            const next = cur + sign * z.delta;
+            num.value = next;
+            if (sld) sld.value = next;         // 同步滑块位置（灰化控件同样可写 value）
+        });
+    }
+
+    // 注释中的「+40卡子占位 / +9盖板占位」：启用时删除，取消时恢复
+    function updateZoneHints(on) {
+        ZONE_PLACEHOLDER.forEach(z => {
+            const el = document.getElementById(z.hint);
+            if (el) el.textContent = on ? z.hintReduced : z.hintFull;
+        });
+    }
+
     // 动态默认值计算逻辑
     function applyDefaults() {
         const D = parseFloat(document.getElementById('num_trayDiameter').value) || 1800;
@@ -431,9 +478,13 @@
         let seam = 54;
 
         // 刷新状态和值
-        updateParamStatus('edgeMargin', edge, chkEdge.checked);
-        updateParamStatus('calmZone', calm, chkCalm.checked);
-        updateParamStatus('seamWidth', seam, chkSeam.checked);
+        // 启用卡子/盖板时，三区宽的默认值同样要「不含占位」，与开关的 ± 增量配套：
+        // 塔径或自定义状态变化导致默认值重算时，口径始终一致、增量不会被覆盖。
+        const clipOn = document.getElementById('clipEnabled').checked;
+        const defaults = { edgeMargin: edge, calmZone: calm, seamWidth: seam };
+        const customs  = { edgeMargin: chkEdge.checked, calmZone: chkCalm.checked, seamWidth: chkSeam.checked };
+        ZONE_PLACEHOLDER.forEach(z =>
+            updateParamStatus(z.id, clipOn ? defaults[z.id] - z.delta : defaults[z.id], customs[z.id]));
         // 孔中心距不再有「默认 3d / 自定义」之分，改由「中心距/孔径」联动计算（见 syncPitchLinkage）
 
         // 【新增】弓高 / 中降宽的上下限随塔径变化
@@ -619,6 +670,7 @@
     toggleCenterWidthInput();
     toggleClipControls();          // 【新增】卡子/椭圆盖板：未启用时禁用并灰化两个偏移参数
     applyDefaults();
+    updateZoneHints(document.getElementById('clipEnabled').checked);  // 注释与初始启用状态一致
     syncPitchLinkage('init');
     updateAreaRatioNotes();
     // 记录初始数据快照：此后只有与它不同的数据才需要触发计算
@@ -658,8 +710,11 @@
     }
 
     document.getElementById('clipEnabled').addEventListener('change', () => {
+        const on = document.getElementById('clipEnabled').checked;
+        adjustZonePlaceholders(on);   // 三区宽 ±40/±40/±9（可逆，不论是否灰化）
+        updateZoneHints(on);          // 注释删除 / 恢复「+40卡子占位、+9盖板占位」
         toggleClipControls();
-        triggerRender();
+        triggerRender();              // 沿用本版节流：手动模式不自动请求、自动模式 400ms 防抖
     });
 
     // 两个偏移参数：滑块限 -30~30；数字框不设 min/max、不夹取数值（可手输界外值），
